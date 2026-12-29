@@ -289,6 +289,12 @@
 	};
 };
 
+&iris {
+	firmware-name = "qcom/sm8650/lenovo/tb710fu/vpu33_4v.mbn";
+
+	status = "okay";
+};
+
 &mdss {
 	status = "okay";
 };
