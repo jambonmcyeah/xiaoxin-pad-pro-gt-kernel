@@ -113,6 +113,10 @@ struct dw9768 {
 	struct v4l2_ctrl *focus;
 	struct v4l2_subdev sd;
 
+	/* Protected by the lock of the control handler */
+	unsigned int users;
+	bool powered;
+
 	u32 aac_mode;
 	u32 aac_timing;
 	u32 clock_presc;
@@ -379,11 +383,19 @@ static int dw9768_set_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct dw9768 *dw9768 = container_of(ctrl->handler,
 					     struct dw9768, ctrls);
+	int ret;
 
-	if (ctrl->id == V4L2_CID_FOCUS_ABSOLUTE)
-		return dw9768_set_dac(dw9768, ctrl->val);
+	if (ctrl->id != V4L2_CID_FOCUS_ABSOLUTE)
+		return 0;
 
-	return 0;
+	if (!dw9768->powered) {
+		ret = pm_runtime_resume_and_get(dw9768->sd.dev);
+		if (ret < 0)
+			return ret;
+		dw9768->powered = true;
+	}
+
+	return dw9768_set_dac(dw9768, ctrl->val);
 }
 
 static const struct v4l2_ctrl_ops dw9768_ctrl_ops = {
@@ -392,12 +404,29 @@ static const struct v4l2_ctrl_ops dw9768_ctrl_ops = {
 
 static int dw9768_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 {
-	return pm_runtime_resume_and_get(sd->dev);
+	struct dw9768 *dw9768 = sd_to_dw9768(sd);
+
+	/*
+	 * Holding the lens takes power, and some programs keep the device open
+	 * all the time. Wait until the focus is set.
+	 */
+	v4l2_ctrl_lock(dw9768->focus);
+	dw9768->users++;
+	v4l2_ctrl_unlock(dw9768->focus);
+
+	return 0;
 }
 
 static int dw9768_close(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 {
-	pm_runtime_put_autosuspend(sd->dev);
+	struct dw9768 *dw9768 = sd_to_dw9768(sd);
+
+	v4l2_ctrl_lock(dw9768->focus);
+	if (!--dw9768->users && dw9768->powered) {
+		pm_runtime_put_autosuspend(sd->dev);
+		dw9768->powered = false;
+	}
+	v4l2_ctrl_unlock(dw9768->focus);
 
 	return 0;
 }
@@ -423,6 +452,8 @@ static int dw9768_init_controls(struct dw9768 *dw9768)
 	if (hdl->error)
 		return hdl->error;
 
+	/* The lens has to move even if this was the last position before power off */
+	dw9768->focus->flags |= V4L2_CTRL_FLAG_EXECUTE_ON_WRITE;
 	dw9768->sd.ctrl_handler = hdl;
 
 	return 0;
