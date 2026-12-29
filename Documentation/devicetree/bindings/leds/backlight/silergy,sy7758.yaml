@@ -28,6 +28,12 @@ properties:
   enable-gpios:
     maxItems: 1
 
+  silergy,primary:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      Another SY7758 that lights a different part of the same display. This
+      controller always has the same brightness as that one.
+
 required:
   - compatible
   - reg
