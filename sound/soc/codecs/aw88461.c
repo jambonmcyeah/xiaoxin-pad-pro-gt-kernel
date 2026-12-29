@@ -26,16 +26,22 @@
 #define AW88461_SYSCTRL		0x04
 #define AW88461_SYSCTRL2		0x05
 #define AW88461_I2SCTRL1		0x06
+#define AW88461_I2SCTRL2		0x07
 #define AW88461_NGCTRL3		0x5e
 #define AW88461_CHIP_ID		0x2308
 #define AW88461_SOFT_RESET	0x55aa
 #define AW88461_PWDN		BIT(0)
 #define AW88461_AMPPD		BIT(1)
+#define AW88461_BCKINV		BIT(4)
 #define AW88461_HMUTE		BIT(8)
 #define AW88461_TXEN		BIT(13)
 #define AW88461_I2SEN		BIT(3)
 #define AW88461_ULS_HMUTE	BIT(15)
 #define AW88461_VOLUME		GENMASK(9, 0)
+#define AW88461_SLOT_NUM	GENMASK(14, 12)
+#define AW88461_TX_SLOT		GENMASK(11, 8)
+#define AW88461_RXR_SLOT	GENMASK(7, 4)
+#define AW88461_RXL_SLOT	GENMASK(3, 0)
 #define AW88461_NOISE_GATE	BIT(0)
 #define AW88461_PLL_LOCK		(BIT(4) | BIT(0))
 #define AW88461_BOOST_READY	BIT(9)
@@ -96,11 +102,22 @@ static int aw88461_apply_seq(struct aw88461 *amp)
 			amp->profile_txen = value & AW88461_TXEN;
 			value |= AW88461_PWDN | AW88461_AMPPD |
 				 AW88461_HMUTE | AW88461_ULS_HMUTE;
-			value &= ~AW88461_TXEN;
+			/* Only I2S with a normal bit clock is supported */
+			value &= ~(AW88461_TXEN | AW88461_BCKINV);
 		}
 		if (address == AW88461_SYSCTRL2) {
 			amp->profile_volume = value & AW88461_VOLUME;
 			value |= AW88461_VOLUME;
+		}
+		/*
+		 * Switch a profile for TDM to I2S. Without their own slots,
+		 * amplifiers on the same line must not transmit.
+		 */
+		if (address == AW88461_I2SCTRL2 && (value & AW88461_SLOT_NUM)) {
+			amp->profile_txen = 0;
+			value &= ~(AW88461_SLOT_NUM | AW88461_TX_SLOT |
+				   AW88461_RXR_SLOT | AW88461_RXL_SLOT);
+			value |= FIELD_PREP(AW88461_RXR_SLOT, 1);
 		}
 		ret = regmap_write(map, address, value);
 		if (ret)
