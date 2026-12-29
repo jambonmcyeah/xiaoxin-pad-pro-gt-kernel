@@ -310,14 +310,46 @@ flush_buffers:
 	return ret;
 }
 
+/*
+ * video_stop_sensor_first - Check if the sensor has to stop before the VFE
+ *
+ * The first generation of the VFE needs running frames to stop. On the others,
+ * the CSID may not receive the next stream if the CSIPHY is turned off while
+ * the sensor transmits.
+ */
+static bool video_stop_sensor_first(struct camss *camss)
+{
+	switch (camss->res->version) {
+	case CAMSS_660:
+	case CAMSS_8x16:
+	case CAMSS_8x39:
+	case CAMSS_8x53:
+	case CAMSS_8x96:
+		return false;
+	default:
+		return true;
+	}
+}
+
 static void video_stop_streaming(struct vb2_queue *q)
 {
 	struct camss_video *video = vb2_get_drv_priv(q);
 	struct video_device *vdev = &video->vdev;
 	struct media_entity *entity;
 	struct media_pad *pad;
-	struct v4l2_subdev *subdev;
+	struct v4l2_subdev *subdev, *sensor = NULL;
 	int ret;
+
+	if (video_stop_sensor_first(video->camss)) {
+		pad = camss_find_sensor_pad(&vdev->entity);
+		if (pad) {
+			sensor = media_entity_to_v4l2_subdev(pad->entity);
+			ret = v4l2_subdev_call(sensor, video, s_stream, 0);
+			if (ret)
+				dev_err(video->camss->dev,
+					"Failed to stop the sensor: %d\n", ret);
+		}
+	}
 
 	entity = &vdev->entity;
 	while (1) {
@@ -331,6 +363,8 @@ static void video_stop_streaming(struct vb2_queue *q)
 
 		entity = pad->entity;
 		subdev = media_entity_to_v4l2_subdev(entity);
+		if (subdev == sensor)
+			break;
 
 		ret = v4l2_subdev_call(subdev, video, s_stream, 0);
 
