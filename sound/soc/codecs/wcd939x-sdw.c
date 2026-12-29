@@ -1420,10 +1420,8 @@ static int wcd939x_sdw_runtime_suspend(struct device *dev)
 {
 	struct wcd939x_sdw_priv *wcd = dev_get_drvdata(dev);
 
-	if (wcd->regmap) {
+	if (wcd->regmap)
 		regcache_cache_only(wcd->regmap, true);
-		regcache_mark_dirty(wcd->regmap);
-	}
 
 	return 0;
 }
