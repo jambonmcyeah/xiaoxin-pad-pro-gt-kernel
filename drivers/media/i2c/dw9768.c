@@ -5,6 +5,7 @@
 #include <linux/i2c.h>
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
+#include <linux/property.h>
 #include <linux/regulator/consumer.h>
 #include <media/v4l2-async.h>
 #include <media/v4l2-ctrls.h>
@@ -97,8 +98,16 @@ static const char * const dw9768_supply_names[] = {
 	"vdd",	/* Digital core power */
 };
 
+struct dw9768_info {
+	/* Highest focus position */
+	u16 max_focus;
+	/* Whether the driver controls the ringing of the lens */
+	bool has_aac;
+};
+
 /* dw9768 device structure */
 struct dw9768 {
+	const struct dw9768_info *info;
 	struct regulator_bulk_data supplies[ARRAY_SIZE(dw9768_supply_names)];
 	struct v4l2_ctrl_handler ctrls;
 	struct v4l2_ctrl *focus;
@@ -216,22 +225,10 @@ static int dw9768_set_dac(struct dw9768 *dw9768, u16 val)
 	return i2c_smbus_write_word_swapped(client, DW9768_MSB_ADDR, val);
 }
 
-static int dw9768_init(struct dw9768 *dw9768)
+static int dw9768_init_aac(struct dw9768 *dw9768)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&dw9768->sd);
-	int ret, val;
-
-	/* Reset DW9768_RING_PD_CONTROL_REG to default status 0x00 */
-	ret = i2c_smbus_write_byte_data(client, DW9768_RING_PD_CONTROL_REG,
-					DW9768_PD_MODE_OFF);
-	if (ret < 0)
-		return ret;
-
-	/*
-	 * DW9769 requires waiting delay time of t_OPR
-	 * after PD reset takes place.
-	 */
-	usleep_range(DW9768_T_OPR_US, DW9768_T_OPR_US + 100);
+	int ret;
 
 	/* Set DW9768_RING_PD_CONTROL_REG to DW9768_AAC_MODE_EN(0x01) */
 	ret = i2c_smbus_write_byte_data(client, DW9768_RING_PD_CONTROL_REG,
@@ -259,6 +256,32 @@ static int dw9768_init(struct dw9768 *dw9768)
 	if (dw9768->aac_timing != DW9768_AAC_TIME_DEFAULT) {
 		ret = i2c_smbus_write_byte_data(client, DW9768_AAC_TIME_REG,
 						dw9768->aac_timing);
+		if (ret < 0)
+			return ret;
+	}
+
+	return 0;
+}
+
+static int dw9768_init(struct dw9768 *dw9768)
+{
+	struct i2c_client *client = v4l2_get_subdevdata(&dw9768->sd);
+	int ret, val;
+
+	/* Reset DW9768_RING_PD_CONTROL_REG to default status 0x00 */
+	ret = i2c_smbus_write_byte_data(client, DW9768_RING_PD_CONTROL_REG,
+					DW9768_PD_MODE_OFF);
+	if (ret < 0)
+		return ret;
+
+	/*
+	 * DW9769 requires waiting delay time of t_OPR
+	 * after PD reset takes place.
+	 */
+	usleep_range(DW9768_T_OPR_US, DW9768_T_OPR_US + 100);
+
+	if (dw9768->info->has_aac) {
+		ret = dw9768_init_aac(dw9768);
 		if (ret < 0)
 			return ret;
 	}
@@ -394,7 +417,7 @@ static int dw9768_init_controls(struct dw9768 *dw9768)
 	v4l2_ctrl_handler_init(hdl, 1);
 
 	dw9768->focus = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_FOCUS_ABSOLUTE, 0,
-					  DW9768_MAX_FOCUS_POS,
+					  dw9768->info->max_focus,
 					  DW9768_FOCUS_STEPS, 0);
 
 	if (hdl->error)
@@ -416,6 +439,8 @@ static int dw9768_probe(struct i2c_client *client)
 	dw9768 = devm_kzalloc_obj(dev, *dw9768);
 	if (!dw9768)
 		return -ENOMEM;
+
+	dw9768->info = device_get_match_data(dev);
 
 	/* Initialize subdev */
 	v4l2_i2c_subdev_init(&dw9768->sd, client, &dw9768_ops);
@@ -527,9 +552,20 @@ static void dw9768_remove(struct i2c_client *client)
 	}
 }
 
+static const struct dw9768_info dw9768_info = {
+	.max_focus = DW9768_MAX_FOCUS_POS,
+	.has_aac = true,
+};
+
+static const struct dw9768_info gt9772b_info = {
+	/* The positions above move the lens back again */
+	.max_focus = 511,
+};
+
 static const struct of_device_id dw9768_of_table[] = {
-	{ .compatible = "dongwoon,dw9768" },
-	{ .compatible = "giantec,gt9769" },
+	{ .compatible = "dongwoon,dw9768", .data = &dw9768_info },
+	{ .compatible = "giantec,gt9769", .data = &dw9768_info },
+	{ .compatible = "giantec,gt9772b", .data = &gt9772b_info },
 	{}
 };
 MODULE_DEVICE_TABLE(of, dw9768_of_table);
