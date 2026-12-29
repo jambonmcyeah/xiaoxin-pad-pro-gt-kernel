@@ -38,6 +38,7 @@
 #define AW88461_I2SEN		BIT(3)
 #define AW88461_ULS_HMUTE	BIT(15)
 #define AW88461_VOLUME		GENMASK(9, 0)
+#define AW88461_CHSEL		GENMASK(11, 10)
 #define AW88461_SLOT_NUM	GENMASK(14, 12)
 #define AW88461_TX_SLOT		GENMASK(11, 8)
 #define AW88461_RXR_SLOT	GENMASK(7, 4)
@@ -58,6 +59,8 @@ struct aw88461 {
 	unsigned int profile_volume;
 	unsigned int profile_txen;
 	unsigned int i2sctrl1;
+	/* Channel to play, 0 for the one of the profile */
+	unsigned int channel;
 	bool enabled;
 	bool running;
 	bool powered;
@@ -104,6 +107,12 @@ static int aw88461_apply_seq(struct aw88461 *amp)
 				 AW88461_HMUTE | AW88461_ULS_HMUTE;
 			/* Only I2S with a normal bit clock is supported */
 			value &= ~(AW88461_TXEN | AW88461_BCKINV);
+		}
+		if (address == AW88461_I2SCTRL1) {
+			if (!amp->channel)
+				amp->channel = FIELD_GET(AW88461_CHSEL, value);
+			value &= ~AW88461_CHSEL;
+			value |= FIELD_PREP(AW88461_CHSEL, amp->channel);
 		}
 		if (address == AW88461_SYSCTRL2) {
 			amp->profile_volume = value & AW88461_VOLUME;
@@ -534,9 +543,46 @@ static int aw88461_volume_put(struct snd_kcontrol *kcontrol,
 	return 1;
 }
 
+static const char * const aw88461_channel_text[] = { "Left", "Right" };
+static SOC_ENUM_SINGLE_EXT_DECL(aw88461_channel_enum, aw88461_channel_text);
+
+static int aw88461_channel_get(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *value)
+{
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+	struct aw88461 *amp = snd_soc_component_get_drvdata(component);
+
+	guard(mutex)(&amp->lock);
+	value->value.enumerated.item[0] = amp->channel == 2;
+	return 0;
+}
+
+static int aw88461_channel_put(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *value)
+{
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
+	struct aw88461 *amp = snd_soc_component_get_drvdata(component);
+	unsigned int channel = value->value.enumerated.item[0] + 1;
+	int ret;
+
+	if (channel > ARRAY_SIZE(aw88461_channel_text))
+		return -EINVAL;
+	guard(mutex)(&amp->lock);
+	if (amp->channel == channel)
+		return 0;
+	ret = regmap_update_bits(amp->aw_dev.regmap, AW88461_I2SCTRL1, AW88461_CHSEL,
+				 FIELD_PREP(AW88461_CHSEL, channel));
+	if (ret)
+		return ret;
+	amp->channel = channel;
+	return 1;
+}
+
 static const struct snd_kcontrol_new aw88461_controls[] = {
 	SOC_SINGLE_EXT("Playback Volume", SND_SOC_NOPM, 0, 1023, 0,
 		       aw88461_volume_get, aw88461_volume_put),
+	SOC_ENUM_EXT("Playback Channel", aw88461_channel_enum,
+		     aw88461_channel_get, aw88461_channel_put),
 };
 
 static int aw88461_event(struct snd_soc_dapm_widget *w,
