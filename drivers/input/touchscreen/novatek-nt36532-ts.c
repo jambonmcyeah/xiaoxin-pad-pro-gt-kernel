@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * Driver for the touch part of the Novatek NT36532 display controller
+ * Driver for the touch and pen part of the Novatek NT36532 display controller
  *
  * The controller has no flash, the firmware has to be loaded every time the
  * panel has been reset.
@@ -69,13 +69,20 @@
 #define NVT_TOUCH_STATE_MASK		GENMASK(2, 0)
 #define NVT_TOUCH_STATE_DOWN		1
 #define NVT_TOUCH_STATE_MOVE		2
-#define NVT_REPORT_SIZE			(NVT_MAX_TOUCHES * NVT_TOUCH_SIZE)
+#define NVT_PEN_OFFSET			65
+#define NVT_PEN_SIZE			14
+#define NVT_PEN_FORMAT_DATA		0x01
+#define NVT_PEN_FORMAT_NONE		0xff
+#define NVT_REPORT_SIZE			(NVT_PEN_OFFSET + NVT_PEN_SIZE)
 
 /* The report is filled with one of these while the firmware is not running */
 #define NVT_REPORT_HANDSHAKE		0x77
 #define NVT_REPORT_WATCHDOG		0xfd
 #define NVT_REPORT_WATCHDOG_IDLE	0xfe
 #define NVT_MAX_WATCHDOG_REPORTS	10
+
+#define NVT_PEN_MAX_PRESSURE		4095
+#define NVT_PEN_MAX_TILT		60
 
 struct nvt_fw_code {
 	__le32 offset;
@@ -111,6 +118,7 @@ struct nvt_ts {
 	const char *fw_name;
 	const struct firmware *fw;
 	struct input_dev *input;
+	struct input_dev *pen;
 	struct touchscreen_properties prop;
 	struct drm_panel_follower follower;
 	struct work_struct start_work;
@@ -379,10 +387,51 @@ static void nvt_report_touches(struct nvt_ts *ts)
 	input_sync(input);
 }
 
+static void nvt_release_pen(struct nvt_ts *ts)
+{
+	input_report_abs(ts->pen, ABS_PRESSURE, 0);
+	input_report_key(ts->pen, BTN_TOUCH, 0);
+	input_report_key(ts->pen, BTN_STYLUS, 0);
+	input_report_key(ts->pen, BTN_STYLUS2, 0);
+	input_report_key(ts->pen, BTN_TOOL_PEN, 0);
+	input_sync(ts->pen);
+}
+
+static void nvt_report_pen(struct nvt_ts *ts)
+{
+	const u8 *data = ts->report + NVT_PEN_OFFSET;
+	struct input_dev *pen = ts->pen;
+	u16 pressure, distance;
+
+	switch (data[0]) {
+	case NVT_PEN_FORMAT_DATA:
+		pressure = get_unaligned_be16(data + 5);
+		distance = get_unaligned_be16(data + 9);
+
+		touchscreen_report_pos(pen, &ts->prop,
+				       get_unaligned_be16(data + 1),
+				       get_unaligned_be16(data + 3), false);
+		input_report_abs(pen, ABS_PRESSURE, pressure);
+		input_report_abs(pen, ABS_TILT_X, (s8)data[7]);
+		input_report_abs(pen, ABS_TILT_Y, (s8)data[8]);
+		input_report_abs(pen, ABS_DISTANCE, distance);
+		input_report_key(pen, BTN_TOUCH, pressure);
+		input_report_key(pen, BTN_TOOL_PEN, pressure || distance);
+		input_report_key(pen, BTN_STYLUS, data[11] & BIT(0));
+		input_report_key(pen, BTN_STYLUS2, data[11] & BIT(1));
+		input_sync(pen);
+		break;
+	case NVT_PEN_FORMAT_NONE:
+		nvt_release_pen(ts);
+		break;
+	}
+}
+
 static void nvt_release_all(struct nvt_ts *ts)
 {
 	input_mt_sync_frame(ts->input);
 	input_sync(ts->input);
+	nvt_release_pen(ts);
 }
 
 /* Returns true if the report is not a report, but a sign of the firmware state */
@@ -428,6 +477,7 @@ static irqreturn_t nvt_irq(int irq, void *dev_id)
 		return IRQ_HANDLED;
 
 	nvt_report_touches(ts);
+	nvt_report_pen(ts);
 
 	return IRQ_HANDLED;
 }
@@ -445,11 +495,12 @@ static void nvt_set_abs_position(struct nvt_ts *ts, struct input_dev *input,
 static int nvt_register_inputs(struct nvt_ts *ts, u16 size_x, u16 size_y)
 {
 	struct device *dev = &ts->spi->dev;
-	struct input_dev *input;
+	struct input_dev *input, *pen;
 	int error;
 
 	input = devm_input_allocate_device(dev);
-	if (!input)
+	pen = devm_input_allocate_device(dev);
+	if (!input || !pen)
 		return -ENOMEM;
 
 	input->name = "Novatek NT36532 Touchscreen";
@@ -464,11 +515,30 @@ static int nvt_register_inputs(struct nvt_ts *ts, u16 size_x, u16 size_y)
 	if (error)
 		return error;
 
+	pen->name = "Novatek NT36532 Pen";
+	pen->id.bustype = BUS_SPI;
+	__set_bit(INPUT_PROP_DIRECT, pen->propbit);
+	nvt_set_abs_position(ts, pen, ABS_X, "touchscreen-x-mm", size_x);
+	nvt_set_abs_position(ts, pen, ABS_Y, "touchscreen-y-mm", size_y);
+	input_set_abs_params(pen, ABS_PRESSURE, 0, NVT_PEN_MAX_PRESSURE, 0, 0);
+	input_set_abs_params(pen, ABS_DISTANCE, 0, 1, 0, 0);
+	input_set_abs_params(pen, ABS_TILT_X, -NVT_PEN_MAX_TILT, NVT_PEN_MAX_TILT, 0, 0);
+	input_set_abs_params(pen, ABS_TILT_Y, -NVT_PEN_MAX_TILT, NVT_PEN_MAX_TILT, 0, 0);
+	input_set_capability(pen, EV_KEY, BTN_TOUCH);
+	input_set_capability(pen, EV_KEY, BTN_TOOL_PEN);
+	input_set_capability(pen, EV_KEY, BTN_STYLUS);
+	input_set_capability(pen, EV_KEY, BTN_STYLUS2);
+
 	error = input_register_device(input);
 	if (error)
 		return error;
 
+	error = input_register_device(pen);
+	if (error)
+		return error;
+
 	ts->input = input;
+	ts->pen = pen;
 
 	return 0;
 }
@@ -637,5 +707,5 @@ static struct spi_driver nvt_driver = {
 };
 module_spi_driver(nvt_driver);
 
-MODULE_DESCRIPTION("Novatek NT36532 touchscreen driver");
+MODULE_DESCRIPTION("Novatek NT36532 touchscreen and pen driver");
 MODULE_LICENSE("GPL");
