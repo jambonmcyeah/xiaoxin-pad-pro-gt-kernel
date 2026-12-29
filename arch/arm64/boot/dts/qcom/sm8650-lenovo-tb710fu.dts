@@ -71,6 +71,12 @@
 		regulator-boot-on;
 	};
 
+	pmic-glink {
+		compatible = "qcom,sm8650-pmic-glink",
+			     "qcom,sm8550-pmic-glink",
+			     "qcom,pmic-glink";
+	};
+
 	wcn7850-pmu {
 		compatible = "qcom,wcn7850-pmu";
 
@@ -550,6 +556,20 @@
 };
 
 &qupv3_id_1 {
+	status = "okay";
+};
+
+&remoteproc_adsp {
+	firmware-name = "qcom/sm8650/lenovo/tb710fu/adsp.mbn",
+			"qcom/sm8650/lenovo/tb710fu/adsp_dtb.mbn";
+
+	status = "okay";
+};
+
+&remoteproc_cdsp {
+	firmware-name = "qcom/sm8650/lenovo/tb710fu/cdsp.mbn",
+			"qcom/sm8650/lenovo/tb710fu/cdsp_dtb.mbn";
+
 	status = "okay";
 };
 
