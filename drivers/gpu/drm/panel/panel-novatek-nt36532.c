@@ -313,6 +313,147 @@ static const struct drm_dsc_config csot_dsc_cfg = {
 	.block_pred_enable = true,
 };
 
+static int tb710fu_init_sequence(struct nt36532 *ctx)
+{
+	struct mipi_dsi_device *dsi = to_primary_dsi(ctx);
+	struct drm_dsc_picture_parameter_set pps;
+	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
+
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x2a);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xbc, 0x66, 0x06);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0xf0);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfa, 0x05);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x76, 0x16);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x27);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd0, 0x13);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd1, 0x54);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd2, 0x38);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xde, 0x40);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x02);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x23);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x00, 0x80);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x05, 0x24);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x07, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x08, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x09, 0xc2);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x10, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x11, 0x03);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x12, 0xeb);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x15, 0x15);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x16, 0x13);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x30, 0xff);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x31, 0xff);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x32, 0xff);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x33, 0xfc);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x34, 0xf9);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x35, 0xf5);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x36, 0xf2);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x37, 0xf0);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x38, 0xed);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x39, 0xeb);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x3a, 0xe8);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x3b, 0xe5);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x3d, 0xe3);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x3f, 0xe0);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x40, 0xde);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x41, 0xdb);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x58, 0xff);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x59, 0xff);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5a, 0xfa);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5b, 0xf7);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5c, 0xf2);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5d, 0xeb);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5e, 0xe3);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x5f, 0xd9);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x60, 0xd1);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x61, 0xcc);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x62, 0xc7);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x63, 0xbf);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x64, 0xba);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x65, 0xb5);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x66, 0xb0);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x67, 0xab);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x19, 0x00);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1a, 0x02);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1b, 0x04);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1c, 0x08);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1d, 0x0e);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1e, 0x14);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x1f, 0x18);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x20, 0x1e);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x21, 0x22);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x22, 0x26);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x23, 0x2a);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x24, 0x30);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x25, 0x34);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x26, 0x38);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x27, 0x3c);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x28, 0x3f);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x29, 0x10);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x2b, 0x28);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x25);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc0, 0x0c);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x24);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x98, 0x80);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x10);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_CONTROL_DISPLAY,
+				     0x24);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_POWER_SAVE, 0x01);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x3b,
+				     0x03, 0xea, 0x1a, 0x04, 0x04, 0x00);
+
+	/* Enable DSC */
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x90, 0x03);
+	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
+	mipi_dsi_picture_parameter_set_multi(&dsi_ctx, &pps);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9d, 0x01);
+
+	/* Program refresh rate control registers */
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb2, 0x91);
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb3, 0x40);
+
+	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
+	mipi_dsi_msleep(&dsi_ctx, 120);
+
+	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
+	mipi_dsi_msleep(&dsi_ctx, 20);
+
+	return dsi_ctx.accum_err;
+}
+
+static const struct drm_display_mode tb710fu_display_mode = {
+	/* 120Hz, the typical value */
+	.clock = (1600 + 138 + 8 + 16) * 2 * (2000 + 26 + 2 + 232) * 120 / 1000,
+	.hdisplay = 1600 * 2,
+	.hsync_start = (1600 + 138) * 2,
+	.hsync_end = (1600 + 138 + 8) * 2,
+	.htotal = (1600 + 138 + 8 + 16) * 2,
+	.vdisplay = 2000,
+	.vsync_start = 2000 + 26,
+	.vsync_end = 2000 + 26 + 2,
+	.vtotal = 2000 + 26 + 2 + 232,
+	.width_mm = 239,
+	.height_mm = 150,
+};
+
+static const struct drm_dsc_config tb710fu_dsc_cfg = {
+	.dsc_version_major = 1,
+	.dsc_version_minor = 2,
+	.slice_height = 20,
+	.slice_width = 800,
+	.slice_count = 2,
+	.bits_per_component = 10,
+	.bits_per_pixel = 8 << 4,
+	.block_pred_enable = true,
+};
+
 static int nt36532_probe(struct mipi_dsi_device *dsi)
 {
 	struct mipi_dsi_device_info dsi_info = {"nt36532-secondary", 0, NULL};
@@ -411,8 +552,20 @@ static const struct panel_info csot_panel_info = {
 	.is_dual_dsi = true,
 };
 
+static const struct panel_info tb710fu_panel_info = {
+	.lanes = 4,
+	.format = MIPI_DSI_FMT_RGB101010,
+	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_CLOCK_NON_CONTINUOUS |
+		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT,
+	.display_mode = tb710fu_display_mode,
+	.dsc_cfg = &tb710fu_dsc_cfg,
+	.init_sequence = tb710fu_init_sequence,
+	.is_dual_dsi = true,
+};
+
 static const struct of_device_id nt36532_of_match[] = {
 	{ .compatible = "csot,ppc100hb1-1", .data = &csot_panel_info },
+	{ .compatible = "lenovo,tb710fu-panel", .data = &tb710fu_panel_info },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, nt36532_of_match);
