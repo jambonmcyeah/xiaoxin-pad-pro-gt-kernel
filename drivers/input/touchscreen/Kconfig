@@ -701,6 +701,20 @@ config TOUCHSCREEN_NOVATEK_NVT_TS
 	  To compile this driver as a module, choose M here: the
 	  module will be called novatek-nvt-ts.
 
+config TOUCHSCREEN_NOVATEK_NT36532
+	tristate "Novatek NT36532 touchscreen and pen support"
+	depends on SPI_MASTER
+	depends on DRM_PANEL
+	select FW_LOADER
+	help
+	  Say Y here if you have a display with a Novatek NT36532 controller
+	  that also handles touch and pen input over SPI, like the one in the
+	  Lenovo Xiaoxin Pad Pro GT.
+	  If unsure, say N.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called novatek-nt36532-ts.
+
 config TOUCHSCREEN_IMAGIS
 	tristate "Imagis touchscreen support"
 	depends on I2C
