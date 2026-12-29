@@ -294,7 +294,7 @@
 
 	status = "okay";
 
-	panel@0 {
+	panel: panel@0 {
 		compatible = "lenovo,tb710fu-panel", "novatek,nt36532";
 		reg = <0>;
 
@@ -426,6 +426,29 @@
 	clock-frequency = <32764>;
 };
 
+&spi4 {
+	status = "okay";
+
+	touchscreen@0 {
+		compatible = "novatek,nt36532-ts";
+		reg = <0>;
+
+		spi-max-frequency = <9600000>;
+
+		interrupts-extended = <&tlmm 162 IRQ_TYPE_EDGE_RISING>;
+		reset-gpios = <&tlmm 161 GPIO_ACTIVE_LOW>;
+
+		pinctrl-0 = <&ts_int_default>, <&ts_reset_default>;
+		pinctrl-names = "default";
+
+		firmware-name = "novatek/nt36532_tb710fu.bin";
+		panel = <&panel>;
+
+		touchscreen-x-mm = <239>;
+		touchscreen-y-mm = <150>;
+	};
+};
+
 &tlmm {
 	/* Reserved I/Os for NFC */
 	gpio-reserved-ranges = <32 8>, <74 1>;
@@ -456,6 +479,20 @@
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-down;
+	};
+
+	ts_int_default: ts-int-default-state {
+		pins = "gpio162";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
+
+	ts_reset_default: ts-reset-default-state {
+		pins = "gpio161";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
 	};
 };
 
