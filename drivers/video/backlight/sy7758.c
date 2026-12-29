@@ -7,6 +7,7 @@
  * Author: Neil Armstrong <neil.armstrong@linaro.org>
  */
 #include <linux/backlight.h>
+#include <linux/device.h>
 #include <linux/module.h>
 #include <linux/i2c.h>
 #include <linux/of.h>
@@ -69,6 +70,8 @@ struct sy7758 {
 	struct regmap *regmap;
 	struct gpio_desc *gpio;
 	struct backlight_device *bl;
+	struct sy7758 *primary;
+	struct sy7758 *secondary;	/* protected by bl->update_lock */
 };
 
 static const struct regmap_config sy7758_regmap_config = {
@@ -77,10 +80,8 @@ static const struct regmap_config sy7758_regmap_config = {
 	.max_register = REG_MAX,
 };
 
-static int sy7758_backlight_update_status(struct backlight_device *backlight_dev)
+static int sy7758_set_brightness(struct sy7758 *sydev, unsigned int brightness)
 {
-	struct sy7758 *sydev = bl_get_data(backlight_dev);
-	unsigned int brightness = backlight_get_brightness(backlight_dev);
 	int ret;
 
 	ret = regmap_write(sydev->regmap, REG_BRT_12BIT_L,
@@ -96,6 +97,19 @@ static int sy7758_backlight_update_status(struct backlight_device *backlight_dev
 		return ret;
 
 	return 0;
+}
+
+static int sy7758_backlight_update_status(struct backlight_device *backlight_dev)
+{
+	struct sy7758 *sydev = bl_get_data(backlight_dev);
+	unsigned int brightness = backlight_get_brightness(backlight_dev);
+	int ret;
+
+	ret = sy7758_set_brightness(sydev, brightness);
+	if (ret || !sydev->secondary)
+		return ret;
+
+	return sy7758_set_brightness(sydev->secondary, brightness);
 }
 
 static const struct backlight_ops sy7758_backlight_ops = {
@@ -156,10 +170,48 @@ static int sy7758_init(struct sy7758 *sydev)
 	return 0;
 }
 
+static void sy7758_set_secondary(struct sy7758 *primary, struct sy7758 *secondary)
+{
+	mutex_lock(&primary->bl->update_lock);
+	primary->secondary = secondary;
+	mutex_unlock(&primary->bl->update_lock);
+}
+
+/* Follow the brightness of another controller instead of having an own one */
+static int sy7758_attach_to_primary(struct sy7758 *sydev, struct device_node *np)
+{
+	struct device *dev = &sydev->client->dev;
+	struct i2c_client *client;
+	struct device_link *link;
+	int ret;
+
+	client = of_find_i2c_device_by_node(np);
+	if (!client)
+		return -EPROBE_DEFER;
+
+	/* The primary controller goes away after this one */
+	link = device_link_add(dev, &client->dev, DL_FLAG_AUTOREMOVE_CONSUMER);
+	sydev->primary = i2c_get_clientdata(client);
+	put_device(&client->dev);
+	if (!link)
+		return -EINVAL;
+	if (!sydev->primary)
+		return -EPROBE_DEFER;
+
+	sy7758_set_secondary(sydev->primary, sydev);
+
+	ret = backlight_update_status(sydev->primary->bl);
+	if (ret)
+		sy7758_set_secondary(sydev->primary, NULL);
+
+	return ret;
+}
+
 static int sy7758_probe(struct i2c_client *client)
 {
 	struct backlight_properties props = { };
 	struct device *dev = &client->dev;
+	struct device_node *primary;
 	struct sy7758 *sydev;
 	unsigned int dev_id;
 	int ret;
@@ -167,8 +219,6 @@ static int sy7758_probe(struct i2c_client *client)
 	sydev = devm_kzalloc_obj(dev, *sydev);
 	if (!sydev)
 		return -ENOMEM;
-
-	i2c_set_clientdata(client, sydev);
 
 	/* Initialize regmap */
 	sydev->client = client;
@@ -207,6 +257,18 @@ static int sy7758_probe(struct i2c_client *client)
 	if (ret)
 		return ret;
 
+	primary = of_parse_phandle(dev->of_node, "silergy,primary", 0);
+	if (primary) {
+		ret = sy7758_attach_to_primary(sydev, primary);
+		of_node_put(primary);
+		if (ret)
+			return dev_err_probe(dev, ret,
+					     "failed to attach to primary controller\n");
+
+		i2c_set_clientdata(client, sydev);
+		return 0;
+	}
+
 	props.type = BACKLIGHT_RAW;
 	props.max_brightness = MAX_BRIGHTNESS;
 	props.brightness = DEFAULT_BRIGHTNESS;
@@ -219,12 +281,20 @@ static int sy7758_probe(struct i2c_client *client)
 		return dev_err_probe(dev, PTR_ERR(sydev->bl),
 				     "failed to register backlight device\n");
 
+	i2c_set_clientdata(client, sydev);
+
 	return backlight_update_status(sydev->bl);
 }
 
 static void sy7758_remove(struct i2c_client *client)
 {
 	struct sy7758 *sydev = i2c_get_clientdata(client);
+
+	if (sydev->primary) {
+		sy7758_set_secondary(sydev->primary, NULL);
+		sy7758_set_brightness(sydev, 0);
+		return;
+	}
 
 	backlight_disable(sydev->bl);
 }
