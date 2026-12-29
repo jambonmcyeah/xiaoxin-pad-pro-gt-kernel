@@ -262,13 +262,15 @@
 
 	status = "okay";
 
-	/* The other half of the backlight, gpio89 enables both */
-	backlight_right: backlight@2e {
+	/* The right half of the backlight, gpio89 enables both */
+	backlight@2e {
 		compatible = "silergy,sy7758";
 		reg = <0x2e>;
 
 		vdd-supply = <&vph_pwr>;
 		enable-gpios = <&tlmm 89 GPIO_ACTIVE_HIGH>;
+
+		silergy,primary = <&backlight_left>;
 	};
 };
 
