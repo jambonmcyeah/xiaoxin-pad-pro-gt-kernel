@@ -20,6 +20,7 @@ properties:
     items:
       - enum:
           - csot,ppc100hb1-1
+          - lenovo,tb710fu-panel
       - const: novatek,nt36532
 
   reg:
