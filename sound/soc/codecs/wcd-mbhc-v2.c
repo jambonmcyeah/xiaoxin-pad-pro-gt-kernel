@@ -1191,6 +1191,22 @@ static void wcd_correct_swch_plug(struct work_struct *work)
 	plug_type = wcd_mbhc_get_plug_from_adc(mbhc, output_mv);
 
 	/*
+	 * The orientation of an analog USB-C adapter is unknown. If the adapter
+	 * connects the ground of the headset to the ground of the USB-C port,
+	 * swapped ground and microphone contacts look like headphones. Look for
+	 * a microphone in the other position as well.
+	 */
+	if (plug_type == MBHC_PLUG_TYPE_HEADPHONE && mbhc->cfg->typec_analog_mux &&
+	    mbhc->cfg->swap_gnd_mic && mbhc->cfg->swap_gnd_mic(component)) {
+		/* Let the microphone bias settle */
+		msleep(20);
+		output_mv = wcd_measure_adc_continuous(mbhc);
+		plug_type = wcd_mbhc_get_plug_from_adc(mbhc, output_mv);
+		if (plug_type == MBHC_PLUG_TYPE_HEADPHONE)
+			mbhc->cfg->swap_gnd_mic(component);
+	}
+
+	/*
 	 * Report plug type if it is either headset or headphone
 	 * else start the 3 sec loop
 	 */
