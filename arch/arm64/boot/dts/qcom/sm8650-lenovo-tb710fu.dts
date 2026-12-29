@@ -182,6 +182,22 @@
 		pinctrl-0 = <&i2s1_default>;
 		pinctrl-names = "default";
 
+		dp-dai-link {
+			link-name = "DisplayPort0 Playback";
+
+			codec {
+				sound-dai = <&mdss_dp0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai DISPLAY_PORT_RX_0>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+
 		speaker-dai-link {
 			link-name = "Speaker Playback";
 
@@ -649,6 +665,10 @@
 };
 
 &mdss {
+	status = "okay";
+};
+
+&mdss_dp0 {
 	status = "okay";
 };
 
