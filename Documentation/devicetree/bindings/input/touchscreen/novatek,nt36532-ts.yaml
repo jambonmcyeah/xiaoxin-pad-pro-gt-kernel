@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/input/touchscreen/novatek,nt36532-ts.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Novatek NT36532 touchscreen and pen controller
+
+maintainers:
+  - Jun Bo Bi <jambonmcyeah@gmail.com>
+
+description:
+  The touch and pen part of the Novatek NT36532 display controller. It is
+  powered and reset together with the panel and has no flash, the firmware is
+  loaded over SPI.
+
+allOf:
+  - $ref: touchscreen.yaml#
+  - $ref: /schemas/spi/spi-peripheral-props.yaml#
+
+properties:
+  compatible:
+    const: novatek,nt36532-ts
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+  reset-gpios:
+    maxItems: 1
+
+  firmware-name:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - firmware-name
+  - panel
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    spi {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        touchscreen@0 {
+            compatible = "novatek,nt36532-ts";
+            reg = <0>;
+            spi-max-frequency = <9600000>;
+            interrupts-extended = <&tlmm 162 IRQ_TYPE_EDGE_RISING>;
+            reset-gpios = <&tlmm 161 GPIO_ACTIVE_LOW>;
+            firmware-name = "novatek/nt36532.bin";
+            panel = <&panel>;
+        };
+    };
