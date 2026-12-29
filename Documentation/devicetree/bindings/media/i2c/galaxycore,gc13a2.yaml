@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/media/i2c/galaxycore,gc13a2.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: GalaxyCore GC13A2 13 megapixel MIPI CSI-2 image sensor
+
+maintainers:
+  - Jun Bo Bi <jambonmcyeah@gmail.com>
+
+description:
+  The GC13A2 is a raw Bayer image sensor with an active array of 4208x3120
+  pixels. It has a four lane MIPI CSI-2 interface and is controlled over I2C.
+
+allOf:
+  - $ref: /schemas/media/video-interface-devices.yaml#
+
+properties:
+  compatible:
+    const: galaxycore,gc13a2
+
+  reg:
+    maxItems: 1
+
+  clocks:
+    maxItems: 1
+
+  avdd-supply:
+    description: Analog supply, 2.8 V.
+
+  dovdd-supply:
+    description: Digital I/O supply, 1.8 V.
+
+  dvdd-supply:
+    description: Digital core supply, 1.1 V.
+
+  reset-gpios:
+    description: GPIO of the reset pin, which is active low.
+    maxItems: 1
+
+  port:
+    $ref: /schemas/graph.yaml#/$defs/port-base
+    additionalProperties: false
+
+    properties:
+      endpoint:
+        $ref: /schemas/media/video-interfaces.yaml#
+        unevaluatedProperties: false
+
+        properties:
+          data-lanes:
+            items:
+              - const: 1
+              - const: 2
+              - const: 3
+              - const: 4
+
+          link-frequencies: true
+
+        required:
+          - data-lanes
+          - link-frequencies
+
+    required:
+      - endpoint
+
+required:
+  - compatible
+  - reg
+  - clocks
+  - avdd-supply
+  - dovdd-supply
+  - dvdd-supply
+  - reset-gpios
+  - port
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        camera@39 {
+            compatible = "galaxycore,gc13a2";
+            reg = <0x39>;
+
+            clocks = <&gc13a2_clk>;
+
+            reset-gpios = <&gpio 7 GPIO_ACTIVE_LOW>;
+
+            avdd-supply = <&gc13a2_avdd>;
+            dovdd-supply = <&gc13a2_dovdd>;
+            dvdd-supply = <&gc13a2_dvdd>;
+
+            port {
+                endpoint {
+                    data-lanes = <1 2 3 4>;
+                    link-frequencies = /bits/ 64 <595200000 297600000>;
+                    remote-endpoint = <&csiphy_ep>;
+                };
+            };
+        };
+    };
+...
